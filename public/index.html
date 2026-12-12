@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimizador de portafolios</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f4;color:#152a2c;font:16px/1.55 system-ui,sans-serif}
+main{width:min(730px,calc(100% - 2rem));margin:3.25rem auto}
+h1{font:clamp(2rem,6vw,3.15rem)/1.05 Georgia,serif;letter-spacing:-.045em;margin:.6rem 0 1rem}
+.tag{color:#336865;letter-spacing:.12em;text-transform:uppercase;font-size:.72em;font-weight:800}
+.card{background:#fff;border:1px solid #d0dedb;border-radius:18px;padding:clamp(1.1rem,4vw,2rem);margin:1.6rem 0}
+label{display:block;font-size:.88em;font-weight:700;margin:0 0 .37rem}
+input{background:#f6f9f8;border:1px solid #bbd0cc;border-radius:9px;padding:.65rem;color:inherit;font:inherit;width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1.25rem 0}
+button{font:inherit;background:#186256;color:white;border:0;border-radius:9px;padding:.6rem .9rem;cursor:pointer}
+button.secondary{background:#e4efeb;color:#19433d}button:disabled{opacity:.65}
+a{color:#176157}nav{display:flex;gap:1.1rem;flex-wrap:wrap}
+pre{white-space:pre-wrap;overflow:auto;padding:1rem;border-radius:10px;background:#eef5f3;color:#193a35;margin-bottom:0}
+small{color:#46615d}footer{font-size:.88rem}.controls{display:flex;gap:.6rem;flex-wrap:wrap}
+@media(max-width:450px){main{margin:1.9rem auto}.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<div class="tag">Ejercicio técnico · Inversiones</div>
+<h1>Optimizador de portafolios</h1>
+<p>Encuentra los pesos que maximizan el retorno estimado sin exceder tu límite de volatilidad anual ni el peso máximo por activo.</p>
+<nav><a href="/docs">Probar la API</a><a href="/sample.csv" download>Descargar CSV ficticio</a><a href="/source.zip" download>Descargar código fuente</a></nav>
+<div class="card">
+<form id="exercise">
+<label for="csv">Retornos diarios (.csv)</label>
+<input type="file" name="file" accept=".csv,text/csv" id="csv">
+<div class="grid">
+<div><label for="risk">Volatilidad máxima anual</label><input id="risk" name="risk_level" type="number" step="any" min="0" value="0.18" required><small>0,18 equivale a 18%.</small></div>
+<div><label for="cap">Peso máximo por activo</label><input id="cap" name="max_weight" type="number" step="any" min="0.0001" max="1" value="0.40" required><small>0,40 equivale a 40%.</small></div>
+</div>
+<div class="controls"><button type="submit" id="use-file">Optimizar mi CSV</button><button type="button" id="sample" class="secondary">Probar con datos ficticios</button></div>
+</form>
+<pre id="result" aria-live="polite" hidden></pre>
+</div>
+<footer>Las estimaciones históricas ilustran el método y no constituyen recomendaciones. El servicio no guarda los archivos que recibe.</footer>
+</main>
+<script>
+const form=document.querySelector("#exercise"), out=document.querySelector("#result");
+const buttons=[...form.querySelectorAll("button")];
+async function run(sample){
+  out.hidden=false;
+  out.textContent="Calculando…";
+  for(const button of buttons)button.disabled=true;
+  try{
+    const body=new FormData(form);
+    if(sample){
+      const f=await fetch("/sample.csv");
+      if(!f.ok)throw Error("No se pudo abrir el archivo de ejemplo.");
+      body.set("file",await f.blob(),"sample.csv");
+    }else if(!document.querySelector("#csv").files.length){
+      throw Error("Selecciona un CSV o usa el ejemplo ficticio.");
+    }
+    const r=await fetch("/optimize-portfolio",{method:"POST",body});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.detail ?? "No se pudo calcular un portafolio.");
+    out.textContent=JSON.stringify(data,null,2);
+  }catch(err){out.textContent=err.message;}
+  finally{for(const button of buttons)button.disabled=false;}
+}
+form.addEventListener("submit",e=>{e.preventDefault();run(false)});
+document.querySelector("#sample").addEventListener("click",()=>{if(form.reportValidity())run(true)});
+</script>
+</html>
